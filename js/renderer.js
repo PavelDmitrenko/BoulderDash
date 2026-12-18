@@ -9,6 +9,7 @@
   const H = ROWS * TS;
   const TAU = Math.PI * 2;
   const BG_SCALE = 1.5;
+  const DEEP_BLEED = 130;
 
   // ------------------------------------------------------------------ utils
 
@@ -837,6 +838,37 @@
 
       this.staticLayer = null;
       this.buildStaticLayer(level);
+      this.deepLayer = null;
+      this.buildDeepLayer(level);
+
+      // Parallax state: depth layers and foreground react to the pointer and,
+      // on zoomed phone layouts, to the follow camera.
+      this.pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+      this.par = { x: 0, y: 0 };
+      this.bokeh = [];
+      const brng = mulberry32(4815);
+      const bokehCols = [
+        [110, 232, 255],
+        [255, 214, 130],
+        [168, 148, 255],
+        [110, 245, 220],
+        [225, 240, 255]
+      ];
+      for (let i = 0; i < 8; i++) {
+        this.bokeh.push({
+          x: brng() * 1.08 - 0.04,
+          y: brng() * 1.04 - 0.02,
+          r: 0.038 + brng() * 0.07,
+          color: bokehCols[i % bokehCols.length],
+          alpha: 0.06 + brng() * 0.095,
+          phase: brng() * TAU,
+          dx: (brng() * 2 - 1) * 0.018,
+          dy: -0.006 - brng() * 0.012,
+          fx: brng() * 0.5 + 0.65,
+          fy: 0.8 + brng() * 0.5
+        });
+      }
+      this.buildForegroundShapes();
 
       this.particles = [];
       this.floaters = [];
@@ -875,6 +907,11 @@
     }
 
     // ------------------------------------------------------------ resizing
+
+    setPointer(nx, ny) {
+      this.pointer.tx = clamp(Number(nx) || 0, -1, 1);
+      this.pointer.ty = clamp(Number(ny) || 0, -1, 1);
+    }
 
     resize(cssW, cssH, dpr = 1, opts = {}) {
       cssW = Math.max(100, cssW);
@@ -947,6 +984,32 @@
       }
     }
 
+    _updateParallax(now, dt, paused) {
+      if (paused) return;
+      const ptr = this.pointer;
+      const k = 1 - Math.exp((-Math.min(dt, 60) / 1000) * 5.2);
+      ptr.x += (ptr.tx - ptr.x) * k;
+      ptr.y += (ptr.ty - ptr.y) * k;
+      const motion = this.reducedMotion ? 0.18 : 1;
+      const camFactor = this.reducedMotion ? 0.25 : 1;
+      const idleX = (Math.sin(now * 0.00021 + 0.4) * 0.42 + Math.sin(now * 0.000083 + 1.7) * 0.28) * motion;
+      const idleY = (Math.cos(now * 0.00017 + 0.5) * 0.34 + Math.sin(now * 0.00007 + 2.1) * 0.22) * motion;
+
+      let camNx = 0;
+      let camNy = 0;
+      if (this.cameraEnabled) {
+        const maxX = Math.max(1, W - this.viewW);
+        const maxY = Math.max(1, H - this.viewH);
+        camNx = clamp(((this.cam.x + this.viewW / 2) / W - 0.5) * 2, -1, 1);
+        camNy = clamp(((this.cam.y + this.viewH / 2) / H - 0.5) * 2, -1, 1);
+        // When the camera sees most of the map, rely on the pointer/idle drift instead.
+        camNx *= clamp((W - this.viewW) / 420, 0, 1);
+        camNy *= clamp((H - this.viewH) / 320, 0, 1);
+      }
+      this.par.x = clamp((ptr.x * 0.85 + idleX) * motion + camNx * 0.95 * camFactor, -1.7, 1.7);
+      this.par.y = clamp((ptr.y * 0.85 + idleY) * motion + camNy * 0.95 * camFactor, -1.7, 1.7);
+    }
+
     // --------------------------------------------------- static background
 
     buildStaticLayer(level) {
@@ -960,13 +1023,9 @@
         return map[y][x] === '#';
       };
 
-      // 1. deep base gradient
-      const base = ctx.createLinearGradient(0, 0, W * 0.6, H);
-      base.addColorStop(0, '#0d1830');
-      base.addColorStop(0.5, '#091122');
-      base.addColorStop(1, '#060b18');
-      ctx.fillStyle = base;
-      ctx.fillRect(0, 0, W, H);
+      // 1. The terrain layer is intentionally transparent between floor slabs:
+      //    the animated deep-cavern parallax layer (buildDeepLayer) glows
+      //    through the cracks and underneath the stone.
 
       // 2. flagstone floor (every non-wall cell, dirt hides the slab at runtime)
       for (let y = 0; y < ROWS; y++) {
@@ -1010,6 +1069,317 @@
       this.staticLayer = c;
     }
 
+    // ---------------------------------------------- deep parallax cavern
+
+    buildDeepLayer(level) {
+      const B = DEEP_BLEED;
+      const ds = 1.25;
+      const canvas = makeCanvas(
+        Math.round((W + 2 * B) * ds),
+        Math.round((H + 2 * B) * ds)
+      );
+      const ctx = canvas.getContext('2d');
+      ctx.scale(ds, ds);
+      ctx.translate(B, B);
+      const TW = W + 2 * B;
+      const TH = H + 2 * B;
+      const rng = mulberry32(7741);
+
+      // 1. abyss base gradient
+      const base = ctx.createLinearGradient(-B, -B, W * 0.55, H + B);
+      base.addColorStop(0, '#123568');
+      base.addColorStop(0.3, '#0d2854');
+      base.addColorStop(0.62, '#071a3b');
+      base.addColorStop(0.86, '#041026');
+      base.addColorStop(1, '#020814');
+      ctx.fillStyle = base;
+      ctx.fillRect(-B, -B, TW, TH);
+
+      // 2. huge colour pools from bioluminescent growth far below
+      this.bakeGlow(ctx, W * 0.46, H * 0.36, 780, 'rgba(66,142,255,0.42)', 'rgba(18,58,120,0)');
+      this.bakeGlow(ctx, W * 0.13, H * 0.2, 560, 'rgba(34,211,238,0.46)', 'rgba(12,90,130,0)');
+      this.bakeGlow(ctx, W * 0.86, H * 0.78, 590, 'rgba(251,146,60,0.46)', 'rgba(124,45,18,0)');
+      this.bakeGlow(ctx, W * 0.7, H * 0.16, 500, 'rgba(139,92,246,0.34)', 'rgba(50,25,110,0)');
+      this.bakeGlow(ctx, W * 0.26, H * 0.83, 500, 'rgba(20,184,166,0.3)', 'rgba(8,64,74,0)');
+
+      // 3. concentric strata rings, as if the floor floats above a sunken shaft
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = 'rgba(92,170,255,' + (0.085 - i * 0.011) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, H * 0.44, 250 + i * 155, 150 + i * 102, -0.14, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4. jagged rock spires (far + mid layers)
+      const drawSpire = (cx, tipY, baseY, width, cols, rimColor, rimAlpha, lean) => {
+        const span = tipY - baseY;
+        const pts = [
+          [cx - width * 0.52, baseY],
+          [cx - width * 0.44 + lean * 0.25, baseY + span * 0.3],
+          [cx - width * 0.3 + lean * 0.55, baseY + span * 0.58],
+          [cx - width * 0.17 + lean * 0.82, baseY + span * 0.82],
+          [cx + lean, tipY],
+          [cx + width * 0.12 + lean * 0.82, baseY + span * 0.78],
+          [cx + width * 0.28 + lean * 0.55, baseY + span * 0.53],
+          [cx + width * 0.46 + lean * 0.25, baseY + span * 0.28],
+          [cx + width * 0.54, baseY]
+        ];
+        const g = ctx.createLinearGradient(cx, tipY, cx, baseY);
+        g.addColorStop(0, cols[0]);
+        g.addColorStop(0.55, cols[1]);
+        g.addColorStop(1, cols[2]);
+        ctx.fillStyle = g;
+        ctx.fill(polyPath(pts));
+        // cold lit facet on the left side
+        ctx.fillStyle = 'rgba(150,205,255,0.075)';
+        const facet = [
+          pts[1],
+          pts[2],
+          pts[3],
+          pts[4],
+          [cx + lean * 0.55, baseY + span * 0.6],
+          [cx - width * 0.1 + lean * 0.4, baseY + span * 0.32]
+        ];
+        ctx.fill(polyPath(facet));
+        // rim light
+        const rim = new Path2D();
+        rim.moveTo(pts[1][0], pts[1][1]);
+        rim.lineTo(pts[2][0], pts[2][1]);
+        rim.lineTo(pts[3][0], pts[3][1]);
+        rim.lineTo(pts[4][0], pts[4][1]);
+        ctx.save();
+        ctx.globalAlpha = rimAlpha;
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 2.3;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke(rim);
+        ctx.restore();
+      };
+      const farCols = ['#1d4b90', '#0f2c5e', '#071a3a'];
+      const midCols = ['#0d2854', '#081a36', '#030b1b'];
+      const nearCols = ['#091d3f', '#051226', '#01060f'];
+
+      // far hanging spires
+      drawSpire(70, 470, -B, 190, farCols, '#8cc8ff', 0.3, 14);
+      drawSpire(355, 320, -B, 150, farCols, '#8cc8ff', 0.26, -10);
+      drawSpire(700, 250, -B, 130, farCols, '#8cc8ff', 0.22, 8);
+      drawSpire(1030, 355, -B, 170, farCols, '#8cc8ff', 0.27, -12);
+      drawSpire(1330, 280, -B, 150, farCols, '#8cc8ff', 0.28, 10);
+      drawSpire(1520, 430, -B, 170, farCols, '#8cc8ff', 0.24, -8);
+      // far rising spires
+      drawSpire(200, 640, H + B, 185, farCols, '#7fc4ff', 0.25, -8);
+      drawSpire(520, 740, H + B, 170, farCols, '#7fc4ff', 0.2, 10);
+      drawSpire(880, 655, H + B, 205, farCols, '#7fc4ff', 0.24, -6);
+      drawSpire(1220, 610, H + B, 175, farCols, '#7fc4ff', 0.24, 8);
+      drawSpire(1490, 710, H + B, 180, farCols, '#7fc4ff', 0.22, -10);
+      // closer, darker rock fingers
+      drawSpire(30, 610, H + B, 250, midCols, '#62b5ff', 0.34, 16);
+      drawSpire(1505, 590, H + B, 260, midCols, '#ffd18a', 0.24, -16);
+      drawSpire(610, 190, -B, 195, nearCols, '#62b5ff', 0.24, 12);
+      drawSpire(1125, 215, -B, 215, nearCols, '#a78bfa', 0.26, -12);
+      drawSpire(860, 215, -B, 125, midCols, '#7fc4ff', 0.2, 5);
+
+      // helper for soft underwater-like mist bands
+      const mistBand = (x, y, rx, ry, r, g, b, a) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, ry / rx);
+        const grd = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        grd.addColorStop(0, rgba(r, g, b, a));
+        grd.addColorStop(0.55, rgba(r, g, b, a * 0.45));
+        grd.addColorStop(1, rgba(r, g, b, 0));
+        ctx.fillStyle = grd;
+        ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+        ctx.restore();
+      };
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      mistBand(W * 0.24, H * 0.56, 540, 125, 80, 170, 255, 0.13);
+      mistBand(W * 0.71, H * 0.43, 570, 135, 130, 110, 255, 0.11);
+      mistBand(W * 0.5, H * 0.89, 650, 115, 255, 160, 80, 0.085);
+      ctx.restore();
+
+      // 5. glowing mineral veins
+      const vein = (pts, rgb, width, alpha) => {
+        const p = new Path2D();
+        pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = rgba(rgb[0], rgb[1], rgb[2], alpha * 0.3);
+        ctx.lineWidth = width * 8;
+        ctx.stroke(p);
+        ctx.strokeStyle = rgba(rgb[0], rgb[1], rgb[2], alpha * 0.65);
+        ctx.lineWidth = width * 3;
+        ctx.stroke(p);
+        ctx.strokeStyle = rgba(rgb[0], rgb[1], rgb[2], Math.min(1, alpha * 1.8));
+        ctx.lineWidth = width;
+        ctx.stroke(p);
+        ctx.restore();
+      };
+      vein(
+        [[-40, 180], [140, 230], [300, 170], [430, 310], [610, 290], [760, 420], [930, 390], [1050, 500]],
+        [80, 225, 255],
+        2.6,
+        0.34
+      );
+      vein(
+        [[1090, 520], [1210, 590], [1320, 560], [1430, 650], [1560, 610]],
+        [255, 190, 90],
+        2.4,
+        0.34
+      );
+      vein(
+        [[90, 760], [230, 690], [360, 730], [470, 660], [600, 700]],
+        [70, 235, 205],
+        2.2,
+        0.28
+      );
+      vein(
+        [[760, 90], [850, 160], [950, 130], [1040, 230], [1170, 200]],
+        [155, 130, 255],
+        2.2,
+        0.3
+      );
+      vein([[430, 310], [485, 380], [455, 455], [520, 510]], [80, 225, 255], 1.6, 0.25);
+      vein([[1320, 560], [1278, 640], [1330, 705]], [255, 190, 90], 1.5, 0.25);
+      vein([[950, 130], [975, 215], [1060, 255]], [155, 130, 255], 1.4, 0.24);
+
+      // 6. giant crystals
+      const pals = {
+        cyan: {
+          light: '#e8fcff', bright: '#8eeeff', mid: '#27bfe2', deep: '#0b7aa6',
+          dark: '#074b72', darkest: '#042c4d', glow: [70, 215, 255]
+        },
+        teal: {
+          light: '#e2fff7', bright: '#86f5e0', mid: '#2dd4bf', deep: '#0d9488',
+          dark: '#0f766e', darkest: '#083f44', glow: [70, 235, 205]
+        },
+        violet: {
+          light: '#f1eaff', bright: '#c0abff', mid: '#8b6cf0', deep: '#5a40b5',
+          dark: '#39287a', darkest: '#1d1548', glow: [165, 140, 255]
+        },
+        amber: {
+          light: '#fff6d6', bright: '#ffe08a', mid: '#fbbf24', deep: '#c2700c',
+          dark: '#8a4208', darkest: '#4a2005', glow: [255, 185, 85]
+        },
+        blue: {
+          light: '#e8f2ff', bright: '#a9ceff', mid: '#5b9bf5', deep: '#2a5fc4',
+          dark: '#1d3f8a', darkest: '#112350', glow: [100, 160, 255]
+        }
+      };
+      const deepCrystal = (cx, cy, h, rot, pal, alpha = 0.95) => {
+        const gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, h * 1.25);
+        gl.addColorStop(0, rgba(pal.glow[0], pal.glow[1], pal.glow[2], 0.42 * alpha));
+        gl.addColorStop(0.45, rgba(pal.glow[0], pal.glow[1], pal.glow[2], 0.15 * alpha));
+        gl.addColorStop(1, rgba(pal.glow[0], pal.glow[1], pal.glow[2], 0));
+        ctx.fillStyle = gl;
+        ctx.fillRect(cx - h * 1.3, cy - h * 1.3, h * 2.6, h * 2.6);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        ctx.globalAlpha = alpha;
+        const w = h * 0.36;
+        const T = [0.02 * h, -0.56 * h];
+        const UR = [w * 0.64, -0.14 * h];
+        const R = [w * 0.96, 0.12 * h];
+        const Bp = [-0.04 * h, 0.5 * h];
+        const L = [-w * 0.82, 0.16 * h];
+        const UL = [-w * 0.6, -0.14 * h];
+        const C1 = [-0.02 * h, -0.02 * h];
+        const C2 = [0, 0.22 * h];
+        const facet = (pts, c0, c1, x0, y0, x1, y1) => {
+          const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+          gr.addColorStop(0, c0);
+          gr.addColorStop(1, c1);
+          ctx.fillStyle = gr;
+          ctx.fill(polyPath(pts));
+        };
+        facet([T, UR, R, Bp, L, UL], pal.mid, pal.dark, 0, -h * 0.5, 0, h * 0.5);
+        facet([T, UL, C1], pal.light, pal.bright, -w * 0.3, -h * 0.4, C1[0], C1[1]);
+        facet([T, C1, UR], '#ffffff', pal.bright, 0, -h * 0.55, w * 0.5, -h * 0.12);
+        facet([UL, L, C2, C1], pal.bright, pal.mid, -w * 0.6, -h * 0.1, -w * 0.1, h * 0.2);
+        facet([C1, C2, R, UR], pal.mid, pal.deep, 0, -h * 0.05, w * 0.9, h * 0.1);
+        facet([L, Bp, C2], pal.deep, pal.dark, -w * 0.6, h * 0.15, 0, h * 0.5);
+        facet([C2, Bp, R], pal.dark, pal.darkest, 0, h * 0.2, w * 0.8, h * 0.2);
+
+        ctx.strokeStyle = 'rgba(4,28,52,0.72)';
+        ctx.lineWidth = Math.max(1.1, h * 0.008);
+        ctx.lineJoin = 'round';
+        ctx.stroke(polyPath([T, UR, R, Bp, L, UL]));
+        ctx.strokeStyle = rgba(pal.glow[0], pal.glow[1], pal.glow[2], 0.45);
+        ctx.lineWidth = Math.max(1, h * 0.007);
+        for (const seg of [[T, C1], [UL, C1], [UR, C1], [C1, C2], [L, C2], [R, C2], [C2, Bp]]) {
+          ctx.beginPath();
+          ctx.moveTo(seg[0][0], seg[0][1]);
+          ctx.lineTo(seg[1][0], seg[1][1]);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = Math.max(1.2, h * 0.01);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(T[0] * 0.9, T[1] * 0.9);
+        ctx.lineTo(C1[0], C1[1]);
+        ctx.lineTo(C2[0], C2[1]);
+        ctx.stroke();
+        drawSparkle(ctx, T[0] + w * 0.36, T[1] * 0.48, Math.max(5, h * 0.06), 0.85, '#ffffff');
+        ctx.restore();
+      };
+      const deepCluster = (cx, cy, h, rot, pal, alpha = 0.92) => {
+        deepCrystal(cx - h * 0.34, cy + h * 0.1, h * 0.5, rot - 0.42, pal, alpha * 0.82);
+        deepCrystal(cx + h * 0.36, cy + h * 0.12, h * 0.62, rot + 0.36, pal, alpha * 0.86);
+        deepCrystal(cx, cy - h * 0.04, h, rot, pal, alpha);
+      };
+
+      deepCluster(W * 0.13, H * 0.31, 250, -0.12, pals.cyan, 0.96);
+      deepCluster(W * 0.43, H * 0.74, 215, 0.14, pals.teal, 0.93);
+      deepCluster(W * 0.68, H * 0.27, 240, 0.08, pals.violet, 0.93);
+      deepCluster(W * 0.88, H * 0.67, 235, -0.16, pals.amber, 0.94);
+      deepCrystal(W * 0.26, H * 0.16, 105, 0.3, pals.blue, 0.78);
+      deepCrystal(W * 0.56, H * 0.52, 125, -0.26, pals.cyan, 0.75);
+      deepCrystal(W * 0.77, H * 0.86, 120, 0.22, pals.blue, 0.75);
+      deepCrystal(W * 0.07, H * 0.72, 115, -0.3, pals.violet, 0.72);
+      deepCrystal(W * 0.35, H * 0.42, 92, 0.18, pals.amber, 0.7);
+
+      // 7. mineral glints far away (stars inside the shaft)
+      const starCols = [
+        [160, 232, 255],
+        [255, 226, 166],
+        [192, 182, 255],
+        [190, 255, 236]
+      ];
+      for (let i = 0; i < 150; i++) {
+        const sx = -B + rng() * TW;
+        const sy = -B + rng() * TH;
+        const sr = 0.5 + rng() * 1.8;
+        const col = starCols[(rng() * starCols.length) | 0];
+        ctx.fillStyle = rgba(col[0], col[1], col[2], 0.22 + rng() * 0.55);
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, TAU);
+        ctx.fill();
+        if (rng() < 0.14) {
+          drawSparkle(ctx, sx, sy, 4 + rng() * 6, 0.45 + rng() * 0.4, '#ffffff');
+        }
+      }
+
+      // 8. final low mist veil over the crystals
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      mistBand(W * 0.16, H * 0.86, 480, 100, 70, 190, 255, 0.075);
+      mistBand(W * 0.84, H * 0.2, 460, 95, 255, 170, 90, 0.07);
+      ctx.restore();
+
+      this.deepLayer = canvas;
+    }
+
     bakeGlow(ctx, x, y, r, inner, outer) {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, inner);
@@ -1022,7 +1392,13 @@
       const rng = cellRng(x, y, 5);
       const px = x * TS;
       const py = y * TS;
-      const pal = ['#0c162b', '#0d182e', '#0b1529', '#0e1930', '#0c172d'];
+      const pal = [
+        'rgba(12,23,45,0.93)',
+        'rgba(13,25,49,0.93)',
+        'rgba(11,21,41,0.94)',
+        'rgba(14,27,52,0.925)',
+        'rgba(12,24,47,0.935)'
+      ];
       const shade = pal[(rng() * pal.length) | 0];
       const inset = 1.8 + rng() * 1.2;
       const w = TS - inset * 2;
@@ -1654,8 +2030,9 @@
       const dtSec = Math.min(0.05, dt / 1000);
       const paused = !!opts.paused;
 
-      // ---- camera (follows the miner on zoomed touch layouts)
+      // ---- camera (follows the miner on zoomed touch layouts) and parallax
       this._updateCamera(engine, alpha, paused ? 0 : dt, paused);
+      this._updateParallax(now, paused ? 0 : dt, paused);
       const viewW = this.viewW;
       const viewH = this.viewH;
       const camX = this.cameraEnabled ? this.cam.x : 0;
@@ -1693,7 +2070,10 @@
 
       setWorldTransform(shx, shy);
 
-      // 1. static cave layer
+      // 0. deep parallax cavern glowing beneath the translucent stone floor
+      this.drawDeepParallax(ctx, now);
+
+      // 1. static terrain layer
       ctx.drawImage(this.staticLayer, 0, 0, W, H);
 
       // 2. dirt tiles
@@ -1726,6 +2106,9 @@
 
       // 10. portal open beam is additive and should sit above the vignette
       this.drawExitBeam(ctx, engine, now);
+
+      // 10a. near-camera parallax frame: rock rim, mist and bokeh specks
+      this.drawForeground(ctx, cw, ch, now);
 
       // 10b. on zoomed touch cameras an off-screen portal gets a compass pill
       this.drawExitPointer(ctx, engine, now);
@@ -2967,6 +3350,299 @@
       ctx.restore();
     }
 
+    buildForegroundShapes() {
+      const makeEdge = (seed, corner, base) => {
+        const rng = mulberry32(seed);
+        const pts = [];
+        const steps = 32;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const c = Math.pow(Math.abs(t * 2 - 1), 2.8);
+          const jag = 0.45 + rng() * 0.8;
+          const tooth =
+            Math.max(
+              0,
+              Math.sin(t * Math.PI * 8.5 + seed) * 0.65 +
+                Math.sin(t * Math.PI * 19 + seed * 0.37) * 0.35
+            ) * 0.017;
+          const dep = base + c * corner + (tooth * 0.62 + (jag - 0.6) * 0.02) * (0.12 + c);
+          pts.push([t, Math.max(0.0008, dep)]);
+        }
+        return pts;
+      };
+      this.fgEdges = {
+        top: makeEdge(11, 0.086, 0.0014),
+        bottom: makeEdge(23, 0.098, 0.0018),
+        left: makeEdge(37, 0.082, 0.0014),
+        right: makeEdge(53, 0.086, 0.0016)
+      };
+    }
+
+    // Parallax layer 1: deep sunken cavern below the crystal floor.
+    drawDeepParallax(ctx, now) {
+      const ox = this.par.x * 30;
+      const oy = this.par.y * 19;
+      ctx.save();
+      ctx.translate(ox, oy);
+      // Keep the sunken world readable as depth, not as a competing playfield:
+      // its light leaks through the translucent slabs and glows in the seams.
+      ctx.globalAlpha = 0.47;
+      ctx.drawImage(
+        this.deepLayer,
+        -DEEP_BLEED,
+        -DEEP_BLEED,
+        W + DEEP_BLEED * 2,
+        H + DEEP_BLEED * 2
+      );
+      ctx.globalAlpha = 1;
+
+      // Living light far below: pulsing colour pools and drifting god-rays.
+      ctx.globalCompositeOperation = 'lighter';
+      const p1 = 0.5 + 0.5 * Math.sin(now * 0.00065);
+      const p2 = 0.5 + 0.5 * Math.sin(now * 0.00048 + 1.8);
+      const p3 = 0.5 + 0.5 * Math.sin(now * 0.00055 + 3.4);
+      this.bakeGlow(ctx, 250, 200, 430, 'rgba(45,215,255,' + (0.052 + p1 * 0.036) + ')', 'rgba(30,120,200,0)');
+      this.bakeGlow(ctx, 800, 610, 470, 'rgba(45,225,200,' + (0.038 + p2 * 0.026) + ')', 'rgba(15,100,130,0)');
+      this.bakeGlow(ctx, 1310, 690, 440, 'rgba(255,170,70,' + (0.048 + p3 * 0.03) + ')', 'rgba(150,70,20,0)');
+      this.bakeGlow(ctx, 1080, 180, 380, 'rgba(150,120,255,' + (0.032 + p2 * 0.024) + ')', 'rgba(70,40,140,0)');
+
+      const shafts = [
+        { x: 235, wt: 34, wb: 190, y0: -40, y1: 710, drift: 28, speed: 0.00021, phase: 0.2, col: '125,230,255', a: 0.054 },
+        { x: 765, wt: 42, wb: 235, y0: -30, y1: 780, drift: 36, speed: 0.00016, phase: 2.1, col: '110,180,255', a: 0.044 },
+        { x: 1235, wt: 32, wb: 195, y0: -40, y1: 720, drift: 26, speed: 0.00019, phase: 4.0, col: '255,205,130', a: 0.042 }
+      ];
+      for (const s of shafts) {
+        const dx = Math.sin(now * s.speed + s.phase) * s.drift + 64;
+        const flick = 0.78 + 0.22 * Math.sin(now * 0.0006 + s.phase);
+        const g = ctx.createLinearGradient(s.x, s.y0, s.x + dx, s.y1);
+        g.addColorStop(0, 'rgba(' + s.col + ',' + s.a * flick + ')');
+        g.addColorStop(0.7, 'rgba(' + s.col + ',' + s.a * 0.34 * flick + ')');
+        g.addColorStop(1, 'rgba(' + s.col + ',0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(s.x - s.wt / 2, s.y0);
+        ctx.lineTo(s.x + s.wt / 2, s.y0);
+        ctx.lineTo(s.x + dx + s.wb / 2, s.y1);
+        ctx.lineTo(s.x + dx - s.wb / 2, s.y1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Parallax layer 3: near-camera rock rim, drifting bokeh and depth haze.
+    drawForeground(ctx, cw, ch, now) {
+      const w = cw;
+      const h = ch;
+      const fx = -this.par.x * h * 0.04;
+      const fy = -this.par.y * h * 0.028;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+      // atmospheric depth haze at the top and bottom of the viewport
+      const topHaze = ctx.createLinearGradient(0, 0, 0, h * 0.17);
+      topHaze.addColorStop(0, 'rgba(2,5,12,0.5)');
+      topHaze.addColorStop(1, 'rgba(2,5,12,0)');
+      ctx.fillStyle = topHaze;
+      ctx.fillRect(0, 0, w, h * 0.17);
+      const botHaze = ctx.createLinearGradient(0, h, 0, h * 0.79);
+      botHaze.addColorStop(0, 'rgba(2,5,12,0.6)');
+      botHaze.addColorStop(0.5, 'rgba(4,12,25,0.22)');
+      botHaze.addColorStop(1, 'rgba(4,12,25,0)');
+      ctx.fillStyle = botHaze;
+      ctx.fillRect(0, h * 0.79, w, h * 0.21);
+
+      // soft mist ribbons drifting behind the rock rim
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const mistEllipse = (cx, cy, rx, ry, r, g, b, a) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, ry / rx);
+        const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        gr.addColorStop(0, rgba(r, g, b, a));
+        gr.addColorStop(0.55, rgba(r, g, b, a * 0.45));
+        gr.addColorStop(1, rgba(r, g, b, 0));
+        ctx.fillStyle = gr;
+        ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+        ctx.restore();
+      };
+      const mx = fx * 0.7;
+      mistEllipse(w * 0.22 + mx, h * 0.96, w * 0.36, h * 0.13, 55, 155, 225, 0.085);
+      mistEllipse(w * 0.8 - mx * 0.6, h * 0.95, w * 0.32, h * 0.12, 255, 160, 80, 0.07);
+      ctx.restore();
+
+      // near-camera jagged rock rim (shifts opposite to the deep layer)
+      ctx.save();
+      ctx.translate(fx, fy);
+      const edges = this.fgEdges;
+      const pathFromEdge = (pts, side) => {
+        const p = new Path2D();
+        if (side === 'top' || side === 'bottom') {
+          const x0 = -w * 0.03;
+          const span = w * 1.06;
+          const dir = side === 'top' ? 1 : -1;
+          const baseY = side === 'top' ? -h * 0.06 : h * 1.06;
+          p.moveTo(x0, baseY);
+          for (const [t, dep] of pts) {
+            p.lineTo(x0 + t * span, (side === 'top' ? 0 : h) + dir * dep * h);
+          }
+          p.lineTo(x0 + span, baseY);
+        } else {
+          const y0 = -h * 0.03;
+          const span = h * 1.06;
+          const dir = side === 'left' ? 1 : -1;
+          const baseX = side === 'left' ? -w * 0.06 : w * 1.06;
+          p.moveTo(baseX, y0);
+          for (const [t, dep] of pts) {
+            p.lineTo((side === 'left' ? 0 : w) + dir * dep * h, y0 + t * span);
+          }
+          p.lineTo(baseX, y0 + span);
+        }
+        p.closePath();
+        return p;
+      };
+      const edgeLine = (pts, side) => {
+        const p = new Path2D();
+        if (side === 'top' || side === 'bottom') {
+          const x0 = -w * 0.03;
+          const span = w * 1.06;
+          const dir = side === 'top' ? 1 : -1;
+          pts.forEach(([t, dep], i) => {
+            const X = x0 + t * span;
+            const Y = (side === 'top' ? 0 : h) + dir * dep * h;
+            if (i === 0) p.moveTo(X, Y);
+            else p.lineTo(X, Y);
+          });
+        } else {
+          const y0 = -h * 0.03;
+          const span = h * 1.06;
+          const dir = side === 'left' ? 1 : -1;
+          pts.forEach(([t, dep], i) => {
+            const X = (side === 'left' ? 0 : w) + dir * dep * h;
+            const Y = y0 + t * span;
+            if (i === 0) p.moveTo(X, Y);
+            else p.lineTo(X, Y);
+          });
+        }
+        return p;
+      };
+
+      // side rims first, top/bottom rims over their corners
+      for (const side of ['left', 'right']) {
+        const p = pathFromEdge(edges[side], side);
+        const g =
+          side === 'left'
+            ? ctx.createLinearGradient(0, 0, w * 0.07, 0)
+            : ctx.createLinearGradient(w, 0, w * 0.93, 0);
+        g.addColorStop(0, 'rgba(2,5,11,0.97)');
+        g.addColorStop(0.55, 'rgba(4,10,21,0.92)');
+        g.addColorStop(1, 'rgba(7,16,32,0.82)');
+        ctx.fillStyle = g;
+        ctx.fill(p);
+        const lg =
+          side === 'left'
+            ? ctx.createLinearGradient(0, 0, 0, h)
+            : ctx.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, 'rgba(110,200,255,0.2)');
+        lg.addColorStop(0.08, 'rgba(110,200,255,0.1)');
+        lg.addColorStop(0.19, 'rgba(110,200,255,0)');
+        lg.addColorStop(0.8, 'rgba(255,190,110,0)');
+        lg.addColorStop(0.92, 'rgba(255,190,110,0.07)');
+        lg.addColorStop(1, 'rgba(255,190,110,0.15)');
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = Math.max(1, h * 0.0022);
+        ctx.lineJoin = 'round';
+        ctx.stroke(edgeLine(edges[side], side));
+      }
+      for (const side of ['top', 'bottom']) {
+        const p = pathFromEdge(edges[side], side);
+        const g =
+          side === 'top'
+            ? ctx.createLinearGradient(0, 0, 0, h * 0.11)
+            : ctx.createLinearGradient(0, h, 0, h * 0.88);
+        g.addColorStop(0, 'rgba(2,5,11,0.97)');
+        g.addColorStop(0.55, 'rgba(4,10,21,0.92)');
+        g.addColorStop(1, 'rgba(7,16,32,0.84)');
+        ctx.fillStyle = g;
+        ctx.fill(p);
+        const lg = ctx.createLinearGradient(0, 0, w, 0);
+        lg.addColorStop(0, 'rgba(110,205,255,0.22)');
+        lg.addColorStop(0.075, 'rgba(110,205,255,0.11)');
+        lg.addColorStop(0.18, 'rgba(90,150,230,0)');
+        lg.addColorStop(0.82, 'rgba(115,150,235,0)');
+        lg.addColorStop(0.93, 'rgba(255,196,120,0.075)');
+        lg.addColorStop(1, 'rgba(255,196,120,0.17)');
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = Math.max(1.1, h * 0.0025);
+        ctx.lineJoin = 'round';
+        ctx.stroke(edgeLine(edges[side], side));
+      }
+
+      // a few dark vines dangling from the top rim
+      ctx.strokeStyle = 'rgba(2,6,13,0.92)';
+      ctx.lineCap = 'round';
+      const sway = Math.sin(now * 0.0009) * h * 0.006;
+      for (const [vx, len, wd] of [
+        [0.045, 0.068, 0.0055],
+        [0.079, 0.038, 0.0038],
+        [0.925, 0.052, 0.0044],
+        [0.958, 0.078, 0.0058]
+      ]) {
+        const x = vx * w;
+        const y0 = h * 0.005;
+        const y1 = h * len;
+        ctx.lineWidth = Math.max(1.4, h * wd);
+        ctx.beginPath();
+        ctx.moveTo(x, y0);
+        ctx.quadraticCurveTo(x + sway, (y0 + y1) * 0.55, x + sway * 1.5 - h * 0.008, y1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(
+          x + sway * 1.5 - h * 0.008,
+          y1 + h * 0.006,
+          h * 0.007,
+          h * 0.014,
+          0.5,
+          0,
+          TAU
+        );
+        ctx.fillStyle = 'rgba(2,6,13,0.9)';
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // out-of-focus glowing dust close to the camera (bokeh)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const bfx = fx * 1.5;
+      const bfy = fy * 1.35;
+      for (const b of this.bokeh) {
+        const nx = b.x + Math.sin(now * 0.00013 + b.phase) * 0.022;
+        const ny = b.y + Math.cos(now * 0.0001 + b.phase * 1.3) * 0.02;
+        const x = nx * w + bfx * b.fx;
+        const y = ny * h + bfy * b.fy;
+        const r = b.r * h;
+        if (x < -r || x > w + r || y < -r || y > h + r) continue;
+        const tw = 0.72 + 0.28 * Math.sin(now * 0.0007 + b.phase);
+        const a = b.alpha * tw;
+        const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, rgba(b.color[0], b.color[1], b.color[2], a));
+        gr.addColorStop(0.55, rgba(b.color[0], b.color[1], b.color[2], a * 0.55));
+        gr.addColorStop(0.84, rgba(b.color[0], b.color[1], b.color[2], a * 0.28));
+        gr.addColorStop(1, rgba(b.color[0], b.color[1], b.color[2], 0));
+        ctx.fillStyle = gr;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        ctx.strokeStyle = rgba(b.color[0], b.color[1], b.color[2], a * 0.42);
+        ctx.lineWidth = Math.max(1, r * 0.03);
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.82, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
     drawVignette(ctx, now) {
       // soft edge darkening + warm/cool colour washes
       const vg = ctx.createRadialGradient(W * 0.5, H * 0.48, H * 0.34, W * 0.5, H * 0.5, H * 0.86);
@@ -3007,18 +3683,22 @@
         teal: [110, 245, 220]
       };
       for (const m of this.motes) {
+        const far = m.layer === 0;
+        // far motes drift with the deep cavern, near motes with the foreground
+        const mx = m.x + this.par.x * (far ? 9 : -24);
+        const my = m.y + this.par.y * (far ? 6 : -14);
         const tw = 0.55 + 0.45 * Math.sin(now * m.freq * 2.4 + m.phase);
-        const a = m.alpha * tw * (m.layer ? 0.7 : 0.55);
+        const a = m.alpha * tw * (far ? 0.55 : 0.72);
         const col = colors[m.color];
-        const r = m.r * (m.layer ? 1.3 : 1);
-        const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r * 4);
+        const r = m.r * (far ? 1 : 1.45);
+        const g = ctx.createRadialGradient(mx, my, 0, mx, my, r * 4);
         g.addColorStop(0, rgba(col[0], col[1], col[2], a));
         g.addColorStop(1, rgba(col[0], col[1], col[2], 0));
         ctx.fillStyle = g;
-        ctx.fillRect(m.x - r * 4, m.y - r * 4, r * 8, r * 8);
+        ctx.fillRect(mx - r * 4, my - r * 4, r * 8, r * 8);
         ctx.fillStyle = rgba(col[0], col[1], col[2], Math.min(1, a * 1.6));
         ctx.beginPath();
-        ctx.arc(m.x, m.y, r * 0.55, 0, TAU);
+        ctx.arc(mx, my, r * 0.55, 0, TAU);
         ctx.fill();
       }
       ctx.restore();

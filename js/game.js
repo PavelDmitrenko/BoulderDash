@@ -829,7 +829,24 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', () => {
       clearInput();
+      renderer.setPointer(0, 0);
     });
+
+    // Mouse / pen position feeds the multi-layer parallax of the stage.
+    els.stage.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType === 'touch') return;
+        const r = els.stage.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+        const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+        renderer.setPointer(nx, ny);
+      },
+      { passive: true }
+    );
+    els.stage.addEventListener('pointerleave', () => renderer.setPointer(0, 0));
+    els.stage.addEventListener('pointercancel', () => renderer.setPointer(0, 0));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && mode === 'playing') pauseGame();
     });
