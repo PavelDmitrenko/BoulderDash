@@ -4,6 +4,8 @@
 
 ![Стиль](https://img.shields.io/badge/style-modern%20cave%20arcade-22d3ee) ![Стек](https://img.shields.io/badge/stack-vanilla%20JS%20%2B%20Canvas-fbbf24) ![Уровни](https://img.shields.io/badge/levels-1-2dd4bf)
 
+### 🎮 [Играть онлайн →](https://paveldmitrenko.github.io/BoulderDash/)
+
 <p>
   <img src="assets/screenshots/start.png" alt="Стартовый экран" width="49%">
   <img src="assets/screenshots/game.png" alt="Геймплей" width="49%">
@@ -14,7 +16,9 @@
 
 ## Запуск
 
-Самый простой способ — открыть `index.html` двойным кликом (всё работает через `file://`).
+**Онлайн:** [paveldmitrenko.github.io/BoulderDash](https://paveldmitrenko.github.io/BoulderDash/) — ничего устанавливать не нужно.
+
+**Локально:** самый простой способ — открыть `index.html` двойным кликом (всё работает через `file://`).
 
 Либо через встроенный мини-сервер без зависимостей:
 
