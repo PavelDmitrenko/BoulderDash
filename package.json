@@ -1,0 +1,11 @@
+{
+  "name": "boulder-dash-crystal-caverns",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Boulder Dash: Кристальные пещеры — современный фанатский трибьют классической аркаде (один уровень, без зависимостей).",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/engine.test.js",
+    "autoplay": "node tests/autoplay.js"
+  }
+}

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#060b18">
+  <meta name="description" content="Boulder Dash: Кристальные пещеры — современный фанатский трибьют легендарной аркаде. Один уровень, 14 кристаллов, валуны и огнежуки.">
+  <title>Boulder Dash — Кристальные пещеры</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1428'/%3E%3Cpath d='M32 8l14 15-6 24-8 9-8-9-6-24z' fill='%2322d3ee'/%3E%3Cpath d='M32 8l14 15-14 9z' fill='%23e0fbff'/%3E%3Cpath d='M32 32l-14-9 8 24 6 9z' fill='%230e7490'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="bg-scene" aria-hidden="true">
+    <div class="bg-orb bg-orb--cyan"></div>
+    <div class="bg-orb bg-orb--amber"></div>
+    <div class="bg-orb bg-orb--violet"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-grain"></div>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand" aria-label="Boulder Dash — Кристальные пещеры">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <defs>
+              <linearGradient id="bm-a" x1="8" y1="5" x2="32" y2="35" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#e6fcff"/><stop offset=".45" stop-color="#67e8f9"/><stop offset="1" stop-color="#0e7490"/>
+              </linearGradient>
+              <linearGradient id="bm-b" x1="10" y1="28" x2="30" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/>
+              </linearGradient>
+            </defs>
+            <path d="M20 5l10 9-4 13-6 8-6-8-4-13z" fill="url(#bm-a)"/>
+            <path d="M20 5l10 9-10 7z" fill="#fff" fill-opacity=".55"/>
+            <path d="M20 21l10-7-4 13-6 8z" fill="#0c5d78" fill-opacity=".7"/>
+            <path d="M8 32.5h24" stroke="url(#bm-b)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">BOULDER DASH</span>
+          <span class="brand-sub">Кристальные пещеры</span>
+        </div>
+        <span class="brand-badge">40</span>
+      </div>
+
+      <div class="topbar-note">Фанатский трибьют к 40-летию легенды</div>
+
+      <nav class="topbar-actions" aria-label="Настройки игры">
+        <button class="icon-btn" id="btn-sound" type="button" aria-label="Выключить звук" title="Звук">
+          <svg class="ico ico--sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 010 6"/><path d="M18.2 6.4a8 8 0 010 11.2"/>
+          </svg>
+          <svg class="ico ico--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M16 9.5l5 5m0-5l-5 5"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-help" type="button" aria-label="Как играть" title="Как играть">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.6 9.2a3.5 3.5 0 116.4 2c-.9 1-1.9 1.5-2.5 2.4-.3.5-.5 1-.5 1.7"/><circle cx="12" cy="18.4" r="1" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-pause" type="button" aria-label="Пауза" title="Пауза (P)" disabled>
+          <svg class="ico ico--pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.4" height="14" rx="1.2"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.2"/></svg>
+          <svg class="ico ico--play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 001.52.85l10-6.4a1 1 0 000-1.7l-10-6.4A1 1 0 008 5.6z"/></svg>
+        </button>
+      </nav>
+    </header>
+
+    <main class="workspace">
+      <section class="play-column" aria-label="Игровое поле">
+        <div class="hud glass" id="hud">
+          <div class="hud-level">
+            <span class="hud-kicker">Уровень 01</span>
+            <span class="hud-title">Кристальные пещеры</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+
+          <div class="hud-stat hud-stat--gems">
+            <span class="hud-ico hud-ico--cyan" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5l6.2 6-2.6 9.2L12 21.5l-3.6-3.8L5.8 8.5z" fill="#22d3ee"/><path d="M12 2.5l6.2 6-6.2 4z" fill="#d9fbff"/><path d="M12 12.5l-6.2-4 2.6 9.2 3.6 3.8z" fill="#0e7490"/></svg>
+            </span>
+            <div class="hud-stat-body">
+              <span class="hud-label">Кристаллы</span>
+              <span class="hud-value"><b id="hud-gems">0</b><span class="hud-goal">/ <span id="hud-goal">14</span></span></span>
+            </div>
+            <div class="hud-progress" id="hud-progress" role="progressbar" aria-label="Собрано кристаллов" aria-valuemin="0" aria-valuemax="14" aria-valuenow="0">
+              <div class="hud-progress-fill" id="hud-progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="hud-stat hud-stat--time">
+            <span class="hud-ico hud-ico--blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="7.4"/><path d="M12 9v4.3l2.8 1.7M9.5 3h5M12 3v2.6"/></svg>
+            </span>
+            <div class="hud-stat-body">
+              <span class="hud-label">Время</span>
+              <span class="hud-value"><b id="hud-time">00:00</b></span>
+            </div>
+          </div>
+
+          <div class="hud-stat hud-stat--score">
+            <span class="hud-ico hud-ico--gold" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.8l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.1l-5.6 3 1.2-6.3L3 9.4l6.3-.8z" fill="#fbbf24"/><path d="M12 6.2l1.6 3.4 3.6.5-2.7 2.5.7 3.6-3.2-1.7-3.2 1.7.7-3.6-2.7-2.5 3.6-.5z" fill="#fff4c7" fill-opacity=".75"/></svg>
+            </span>
+            <div class="hud-stat-body">
+              <span class="hud-label">Очки</span>
+              <span class="hud-value"><b id="hud-score">0</b></span>
+            </div>
+          </div>
+
+          <div class="hud-stat hud-stat--lives">
+            <div class="hud-stat-body">
+              <span class="hud-label">Жизни</span>
+              <span class="lives" id="hud-lives" aria-label="Осталось жизней: 3">
+                <svg class="life" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="8.6" fill="#fbbf24"/><path d="M8 9.6c1-2 4.2-2.8 6.6-1.2" stroke="#fff7d6" stroke-width="1.8" stroke-linecap="round" fill="none"/><rect x="7.2" y="11" width="9.6" height="5.6" rx="2.8" fill="#0b1b30"/><circle cx="10.2" cy="13.8" r="1.2" fill="#7defff"/><circle cx="13.8" cy="13.8" r="1.2" fill="#7defff"/></svg>
+                <svg class="life" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="8.6" fill="#fbbf24"/><path d="M8 9.6c1-2 4.2-2.8 6.6-1.2" stroke="#fff7d6" stroke-width="1.8" stroke-linecap="round" fill="none"/><rect x="7.2" y="11" width="9.6" height="5.6" rx="2.8" fill="#0b1b30"/><circle cx="10.2" cy="13.8" r="1.2" fill="#7defff"/><circle cx="13.8" cy="13.8" r="1.2" fill="#7defff"/></svg>
+                <svg class="life" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.5" r="8.6" fill="#fbbf24"/><path d="M8 9.6c1-2 4.2-2.8 6.6-1.2" stroke="#fff7d6" stroke-width="1.8" stroke-linecap="round" fill="none"/><rect x="7.2" y="11" width="9.6" height="5.6" rx="2.8" fill="#0b1b30"/><circle cx="10.2" cy="13.8" r="1.2" fill="#7defff"/><circle cx="13.8" cy="13.8" r="1.2" fill="#7defff"/></svg>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-wrap" id="stage-wrap">
+          <div class="stage" id="stage">
+            <canvas id="game" role="img" aria-label="Уровень «Кристальные пещеры»: лабиринт из камня и грязи с кристаллами, валунами и огнежуком"></canvas>
+
+            <div class="stage-toast" id="toast" role="status" aria-live="polite"></div>
+
+            <!-- ============================== START ============================== -->
+            <section class="screen screen--start" id="screen-start" aria-labelledby="hero-title">
+              <div class="start-inner">
+                <div class="start-eyebrow">
+                  <span class="eyebrow-dot"></span>
+                  <span>40 лет под землёй · фанатский трибьют</span>
+                  <span class="eyebrow-dot"></span>
+                </div>
+                <h1 class="hero-logo" id="hero-title" aria-label="Boulder Dash 40">
+                  <span class="hero-logo-top">Boulder</span>
+                  <span class="hero-logo-bottom"><span class="hero-logo-dash">Dash</span><span class="hero-40">40</span></span>
+                </h1>
+                <p class="hero-tagline"><span>Кристальные</span><i></i><span>пещеры</span></p>
+                <p class="hero-desc">Спуститесь в мерцающие глубины, соберите 14 кристаллов и откройте портал — пока валуны и огнежуки не решили иначе.</p>
+                <div class="start-actions">
+                  <button class="btn btn--primary btn--xl" id="btn-start" type="button">
+                    <span class="btn-shine" aria-hidden="true"></span>
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.53.85l10.2-6.5a1 1 0 000-1.7L9.53 4.65A1 1 0 008 5.5z"/></svg>
+                    <span>Начать спуск</span>
+                  </button>
+                  <button class="btn btn--ghost btn--lg" id="btn-start-help" type="button">Как играть</button>
+                </div>
+                <div class="start-meta">
+                  <div class="meta-pill"><span class="meta-num">14</span><span class="meta-cap">кристаллов<br>для портала</span></div>
+                  <div class="meta-pill"><span class="meta-num">3</span><span class="meta-cap">жизни<br>на попытку</span></div>
+                  <div class="meta-pill"><span class="meta-num">1</span><span class="meta-cap">уровень<br>без компромиссов</span></div>
+                </div>
+                <div class="start-best" id="start-best" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6L3.4 9.3l6-.8z" fill="#fbbf24"/></svg>
+                  <span>Ваш рекорд: <b id="start-best-time">00:00</b></span>
+                </div>
+                <div class="start-hintline">
+                  <span class="mini-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+                  <span>или стрелки</span>
+                  <em></em>
+                  <span><kbd>P</kbd> пауза</span>
+                  <em></em>
+                  <span><kbd>R</kbd> заново</span>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </div>
+
+        <div class="mobile-brief" id="mobile-brief" aria-hidden="true">
+          <div class="brief-item">
+            <span class="brief-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5l6.2 6-2.6 9.2L12 21.5l-3.6-3.8L5.8 8.5z" fill="#22d3ee"/><path d="M12 2.5l6.2 6-6.2 4z" fill="#d9fbff"/><path d="M12 12.5l-6.2-4 2.6 9.2 3.6 3.8z" fill="#0e7490"/></svg></span>
+            <div><b>14 кристаллов</b><small>откроют портал</small></div>
+          </div>
+          <div class="brief-item">
+            <span class="brief-ico brief-ico--rose"><svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="13" rx="6.4" ry="5.6" fill="#ff8a2a"/><ellipse cx="12" cy="13.3" rx="3.2" ry="3" fill="#ffe28a"/><path d="M8 9.5c.8-1.2 2.3-1.8 3.8-1.9M16 9.5c-.8-1.2-2.3-1.8-3.8-1.9" stroke="#3a1220" stroke-width="2" stroke-linecap="round"/><circle cx="9.8" cy="12.3" r="1.1" fill="#fffbe6"/><circle cx="14.2" cy="12.3" r="1.1" fill="#fffbe6"/></svg></span>
+            <div><b>Огнежук</b><small>опасен для шахтёра</small></div>
+          </div>
+          <div class="brief-item">
+            <span class="brief-ico brief-ico--amber"><svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="20" rx="6.5" ry="1.6" fill="#000" fill-opacity=".4"/><path d="M12 3.6c4 0 6.6 3 6.8 6.8.2 4.6-2.7 8.6-6.8 9.6-4.1-1-7-5-6.8-9.6.2-3.8 2.8-6.8 6.8-6.8z" fill="#7f94ba"/><path d="M8.4 8.8c1.2-2 4.2-2.8 6.4-1.5 1.5.9 2 2.8 1 4.2-1.2 1.5-3.4 1.4-4.9 2.4-1 .7-1.3 2-2.4 1.9-1.3-.1-1.9-2-1.6-3.6.3-1.3.9-2.5 1.5-3.4z" fill="#bfd0ee" fill-opacity=".55"/><path d="M15.8 14.6l-1.3 2.7-2.2.8" stroke="#101a30" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+            <div><b>Валуны</b><small>падают и катятся</small></div>
+          </div>
+        </div>
+
+        <div class="touch-bar" id="touch-bar" aria-label="Сенсорное управление">
+          <div class="dpad">
+            <button class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="Вверх">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>
+            </button>
+            <button class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="Влево">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg>
+            </button>
+            <button class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="Вниз">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg>
+            </button>
+            <button class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="Вправо">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="touch-side">
+            <button class="touch-pill" id="btn-touch-pause" type="button">Пауза</button>
+            <button class="touch-pill" id="btn-touch-restart" type="button">Заново</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Сведения об уровне">
+        <section class="card card--mission" id="mission-card">
+          <div class="card-head">
+            <span class="eyebrow">Цель уровня</span>
+            <span class="chip" id="mission-chip">В процессе</span>
+          </div>
+          <div class="mission-main">
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ring-grad" x1="10" y1="10" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#67e8f9"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#fbbf24"/>
+                  </linearGradient>
+                </defs>
+                <circle class="ring-track" cx="60" cy="60" r="48"/>
+                <circle class="ring-fill" id="mission-ring" cx="60" cy="60" r="48"/>
+              </svg>
+              <div class="ring-center">
+                <span id="mission-count">0</span>
+                <small>/ <span id="mission-goal">14</span></small>
+              </div>
+            </div>
+            <div class="mission-copy">
+              <h3 id="mission-title">Соберите кристаллы</h3>
+              <p id="mission-text">Портал откроется, когда цель будет достигнута.</p>
+              <div class="pips" id="mission-pips" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card card--legend">
+          <div class="card-head">
+            <span class="eyebrow">Полевая легенда</span>
+            <span class="chip chip--ghost">5 значков</span>
+          </div>
+          <ul class="legend">
+            <li>
+              <span class="legend-ico legend-ico--cyan" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none"><path d="M18 4l8.4 8-3.2 12.2L18 30.5l-5.2-6.3L9.6 12z" fill="#22d3ee"/><path d="M18 4l8.4 8-8.4 5z" fill="#e0fbff"/><path d="M18 17l-8.4-5 3.2 12.2L18 30.5z" fill="#0e7490"/></svg>
+              </span>
+              <div><b>Кристалл</b><small>+100 очков · идёт в цель</small></div>
+            </li>
+            <li>
+              <span class="legend-ico legend-ico--gold" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none"><path d="M18 3.5l8.8 5 2.7 10-5.2 9.5L18 32.5l-6.3-4.5-5.2-9.5 2.7-10z" fill="#fbbf24"/><path d="M18 4l8.8 5.2L18 15 9.2 9.2z" fill="#fff4c7"/><path d="M18 15l8.8-5.8-2.3 8.3L18 32.5z" fill="#b45309" fill-opacity=".7"/><path d="M18 15l-8.8-5.8 2.3 8.3L18 32.5z" fill="#f59e0b"/></svg>
+              </span>
+              <div><b>Реликвия</b><small>+500 очков · тоже в цель</small></div>
+            </li>
+            <li>
+              <span class="legend-ico legend-ico--slate" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none"><ellipse cx="18" cy="30" rx="11" ry="2.6" fill="#000" fill-opacity=".4"/><path d="M18 4.2c5.3 0 8 3.3 9.8 6.2 2 3.2 3 8.3 1.8 12.7-1.1 4-4.9 7.4-9.2 8.2-4.7.9-10.2-1.4-13-5.4C5.1 22.5 4.2 17 5.8 12.7 7.3 8.7 11.9 4.2 18 4.2z" fill="#64789d"/><path d="M12.2 11.8c1.8-3 6.2-4.2 9.5-2.2 2.3 1.4 3.3 4.3 1.5 6.6-1.8 2.3-5.3 2-7.7 3.6-1.6 1.1-2 3.1-3.8 2.9-2-.2-2.9-3-2.5-5.4.4-2.1 1.4-4 3-5.5z" fill="#9fb2d4" fill-opacity=".65"/><path d="M23.5 21.2l-2 4.2-3.4 1.2" stroke="#101a30" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
+              </span>
+              <div><b>Валун</b><small>падает вниз · толкайте вбок</small></div>
+            </li>
+            <li>
+              <span class="legend-ico legend-ico--ember" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none"><ellipse cx="18" cy="29" rx="10" ry="2.4" fill="#000" fill-opacity=".35"/><path d="M9.5 15c-3.2-3.3-4-7.3-2.7-8.9 1.3-1.6 4.7.7 7.6 4.1" fill="#ffd27a" fill-opacity=".45" stroke="#ffe2a1" stroke-width="1.1"/><path d="M26.5 15c3.2-3.3 4-7.3 2.7-8.9-1.3-1.6-4.7.7-7.6 4.1" fill="#ffd27a" fill-opacity=".45" stroke="#ffe2a1" stroke-width="1.1"/><ellipse cx="18" cy="19" rx="9.5" ry="8.5" fill="#ff8a2a"/><ellipse cx="18" cy="19.5" rx="5.2" ry="5" fill="#ffe28a"/><path d="M11.2 13.8c1.2-1.7 3.5-2.7 5.8-2.8" stroke="#3a1220" stroke-width="3.2" stroke-linecap="round"/><path d="M24.8 13.8c-1.2-1.7-3.5-2.7-5.8-2.8" stroke="#3a1220" stroke-width="3.2" stroke-linecap="round"/><circle cx="14.7" cy="17.5" r="1.8" fill="#fffbe6"/><circle cx="21.3" cy="17.5" r="1.8" fill="#fffbe6"/><circle cx="14.7" cy="17.5" r=".8" fill="#7a2408"/><circle cx="21.3" cy="17.5" r=".8" fill="#7a2408"/><path d="M12.5 26.2l-2.8 2.6M23.5 26.2l2.8 2.6" stroke="#3a1220" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              <div><b>Огнежук</b><small>патрулирует периметр · опасен</small></div>
+            </li>
+            <li>
+              <span class="legend-ico legend-ico--portal" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="13.5" fill="#132340" stroke="#fbbf24" stroke-width="2.6"/><circle cx="18" cy="18" r="9" fill="#22d3ee"/><path d="M18 9c4.2 1 7.4 4.2 7.5 8.4-3 .4-4.4 3.4-7 6.6-2.2-3.1-5.6-4.6-7.9-3.6.3-5.2 3.3-9.6 7.4-11.4z" fill="#e0fbff" fill-opacity=".8"/><circle cx="18" cy="18" r="3" fill="#fff"/></svg>
+              </span>
+              <div><b>Портал</b><small>откроется после 14 кристаллов</small></div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="card card--controls">
+          <div class="card-head">
+            <span class="eyebrow">Управление</span>
+            <span class="chip chip--ghost">и советы</span>
+          </div>
+          <div class="keys-row">
+            <div class="keypad" aria-hidden="true">
+              <kbd class="k-up">W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+            </div>
+            <span class="keys-or">или</span>
+            <div class="keypad" aria-hidden="true">
+              <kbd class="k-up">↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>
+            </div>
+          </div>
+          <div class="hints">
+            <p><span class="dot dot--amber"></span>Толкайте валуны в стороны — но не в грязь.</p>
+            <p><span class="dot dot--cyan"></span>Не копайте под валуном: он рухнет вниз.</p>
+            <p><span class="dot dot--rose"></span>В галерее огнежука ждите у входа и проскакивайте.</p>
+          </div>
+          <div class="hotkeys">
+            <span><kbd>P</kbd> / <kbd>Esc</kbd> пауза</span>
+            <span><kbd>R</kbd> заново</span>
+          </div>
+        </section>
+
+        <p class="sidebar-foot">Fan tribute · 2026 · один уровень, сделанный с любовью</p>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ============================== PAUSE ============================== -->
+  <section class="overlay-screen" id="screen-pause" hidden>
+    <div class="dialog dialog--compact" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <span class="eyebrow">Пауза</span>
+      <h2 class="dialog-title" id="pause-title">Передохните, шахтёр</h2>
+      <p class="dialog-text">Пещера подождёт. Камни тоже.</p>
+      <div class="dialog-stats">
+        <div><small>Кристаллы</small><b id="pause-gems">0 / 14</b></div>
+        <div><small>Время</small><b id="pause-time">00:00</b></div>
+        <div><small>Очки</small><b id="pause-score">0</b></div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn--primary" id="btn-resume" type="button">Продолжить</button>
+        <button class="btn btn--ghost" id="btn-pause-restart" type="button">Начать заново</button>
+        <button class="btn btn--text" id="btn-pause-menu" type="button">В меню</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== WIN ============================== -->
+  <section class="overlay-screen overlay-screen--win" id="screen-win" hidden>
+    <div class="dialog dialog--win" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <span class="eyebrow eyebrow--gold">Уровень пройден</span>
+      <h2 class="dialog-title" id="win-title">Портал покорён!</h2>
+      <div class="win-stars" id="win-stars" aria-label="Оценка прохождения">
+        <svg class="star" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l4.6 9.4L31 13l-7.5 7.2L25.3 30 16 24.8 6.7 30l1.8-9.8L1 13l10.4-1.6z"/></svg>
+        <svg class="star star--mid" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l4.6 9.4L31 13l-7.5 7.2L25.3 30 16 24.8 6.7 30l1.8-9.8L1 13l10.4-1.6z"/></svg>
+        <svg class="star" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l4.6 9.4L31 13l-7.5 7.2L25.3 30 16 24.8 6.7 30l1.8-9.8L1 13l10.4-1.6z"/></svg>
+      </div>
+      <p class="dialog-text" id="win-note"></p>
+      <div class="result-grid">
+        <div class="result-cell"><small>Время</small><b id="win-time">00:00</b></div>
+        <div class="result-cell"><small>Кристаллы</small><b id="win-gems">14 / 22</b></div>
+        <div class="result-cell"><small>Очки</small><b id="win-score">0</b></div>
+        <div class="result-cell"><small>Потеряно жизней</small><b id="win-lives">0</b></div>
+      </div>
+      <p class="win-breakdown" id="win-breakdown"></p>
+      <div class="win-best" id="win-best"></div>
+      <div class="dialog-actions">
+        <button class="btn btn--primary btn--gold" id="btn-again" type="button">Сыграть ещё раз</button>
+        <button class="btn btn--ghost" id="btn-win-menu" type="button">В меню</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== GAME OVER ============================== -->
+  <section class="overlay-screen" id="screen-gameover" hidden>
+    <div class="dialog dialog--compact dialog--danger" role="dialog" aria-modal="true" aria-labelledby="over-title">
+      <span class="eyebrow eyebrow--danger">Спуск окончен</span>
+      <h2 class="dialog-title" id="over-title">Пещера взяла своё</h2>
+      <p class="dialog-text">Валуны и огнежуки не оставили шансов. Но портал всё ещё ждёт — попробуйте ещё раз.</p>
+      <div class="dialog-stats">
+        <div><small>Собрано</small><b id="over-gems">0 / 14</b></div>
+        <div><small>Время</small><b id="over-time">00:00</b></div>
+        <div><small>Очки</small><b id="over-score">0</b></div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn--primary" id="btn-retry" type="button">Ещё попытка</button>
+        <button class="btn btn--ghost" id="btn-over-menu" type="button">В меню</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== HELP MODAL ============================== -->
+  <div class="modal-backdrop" id="help-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <button class="modal-close" id="btn-help-close" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <span class="eyebrow">Памятка шахтёра</span>
+      <h2 id="help-title">Как играть</h2>
+      <p class="modal-lead">Один экран, 24 × 14 клеток и 14 кристаллов для победы. Всё как в классике — только красивее.</p>
+      <div class="help-grid">
+        <article>
+          <h3><span>01</span>Цель</h3>
+          <p>Соберите 14 кристаллов — реликвия тоже идёт в зачёт. После этого откроется портал. Войдите в него, чтобы завершить уровень.</p>
+        </article>
+        <article>
+          <h3><span>02</span>Управление</h3>
+          <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — шаг. <kbd>P</kbd> / <kbd>Esc</kbd> — пауза, <kbd>R</kbd> — перезапустить попытку. На телефоне появится экранный джойстик.</p>
+        </article>
+        <article>
+          <h3><span>03</span>Валуны</h3>
+          <p>Валун падает, если под ним пустота, и катится вбок, когда опирается на другой камень или кристалл. Толкать его можно только по горизонтали. Не стойте под ним!</p>
+        </article>
+        <article>
+          <h3><span>04</span>Огнежук</h3>
+          <p>Огнежук летит вперёд и поворачивает по часовой стрелке, встретив препятствие. Столкновение смертельно, но упавший валун может его раздавить.</p>
+        </article>
+        <article>
+          <h3><span>05</span>Грязь и камни</h3>
+          <p>Грязь разбивается за один шаг, кристаллы подбираются автоматически. Если прямо над клеткой висит камень, не входите в неё: он рухнет вам на голову.</p>
+        </article>
+        <article>
+          <h3><span>06</span>Жизни и звёзды</h3>
+          <p>У вас три жизни. Ошибка перезапускает попытку, а время продолжает идти. Пройдите уровень без потерь — и получите три звезды.</p>
+        </article>
+      </div>
+      <div class="help-tip"><b>Совет:</b> в галерее с огнежуком его маршрут проходит по периметру. Внутри, среди кристаллов, можно спокойно переждать.</div>
+    </div>
+  </div>
+
+  <noscript>
+    <div style="position:fixed;inset:0;background:#060b18;color:#e6f1ff;display:grid;place-items:center;padding:24px;text-align:center;z-index:999">Для игры нужен включённый JavaScript.</div>
+  </noscript>
+
+  <script src="js/level.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
